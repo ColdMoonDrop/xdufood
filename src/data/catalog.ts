@@ -29,10 +29,14 @@ export const officialCanteenAreas = xduWechatTextCanteenSourceSummary.map((sourc
   imageCount: source.imageCount,
 }));
 
+const reviewedVendorCount = currentCanteenVendors.length + communityPlatformStats.vendorCount;
+const reviewedDishCount =
+  currentCanteenVendors.reduce((sum, vendor) => sum + vendor.items.length, 0) + communityPlatformStats.dishCount;
+
 export const officialCanteenStats = {
   sourceCount: xduWechatTextCanteenSourceSummary.length,
-  reviewedVendorCount: 0,
-  reviewedDishCount: 0,
+  reviewedVendorCount,
+  reviewedDishCount,
   betaVendorCount: wechatTextVendors.length,
   betaDishCount: wechatTextVendors.reduce((sum, vendor) => sum + vendor.items.length, 0),
   currentVendorCount: currentCanteenVendors.length,

@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -102,6 +102,27 @@ describe("sqlite store", () => {
     const backupText = await readFile(path.join(dataDir, backup), "utf8");
     expect(backupText).toContain("新综烤肉饭");
     expect(backupText).toContain(sampleImage);
+    store.close();
+  });
+
+  it("prunes stale catalog-patch backup files beyond maxPatchBackups", async () => {
+    const dataDir = await makeTempDir();
+    const databaseFile = path.join(dataDir, "xdufood.sqlite");
+    const store = await createStore({
+      dataDir,
+      databaseFile,
+      legacySubmissionsFile: path.join(dataDir, "missing-submissions.jsonl"),
+      legacyCatalogPatchFile: path.join(dataDir, "missing-catalog-patch.json"),
+      maxPatchBackups: 2,
+    });
+
+    for (let i = 1; i <= 5; i += 1) {
+      await store.writeCatalogPatch({ hiddenItemIds: [`item-${i}`] });
+      await new Promise((r) => setTimeout(r, 5));
+    }
+
+    const backups = (await readdir(dataDir)).filter((name) => /^catalog-patch-\d+\.json\.bak$/.test(name));
+    expect(backups.length).toBeLessThanOrEqual(2);
     store.close();
   });
 });

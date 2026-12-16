@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { readFile, rename, writeFile, mkdir } from "node:fs/promises";
+import { readdir, readFile, rename, unlink, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import initSqlJs from "sql.js";
 
@@ -11,6 +11,7 @@ export async function createSqliteStore({
   databaseFile,
   legacySubmissionsFile,
   legacyCatalogPatchFile,
+  maxPatchBackups = Number(process.env.MAX_PATCH_BACKUPS || 20),
   logger = console,
   now = () => new Date().toISOString(),
 }) {
@@ -39,6 +40,7 @@ export async function createSqliteStore({
     databaseFile,
     legacySubmissionsFile,
     legacyCatalogPatchFile,
+    maxPatchBackups,
     logger,
     now,
   });
@@ -49,12 +51,13 @@ export async function createSqliteStore({
 }
 
 export class SqliteStore {
-  constructor({ db, dataDir, databaseFile, legacySubmissionsFile, legacyCatalogPatchFile, logger, now }) {
+  constructor({ db, dataDir, databaseFile, legacySubmissionsFile, legacyCatalogPatchFile, maxPatchBackups = 20, logger, now }) {
     this.db = db;
     this.dataDir = dataDir;
     this.databaseFile = databaseFile;
     this.legacySubmissionsFile = legacySubmissionsFile;
     this.legacyCatalogPatchFile = legacyCatalogPatchFile;
+    this.maxPatchBackups = Math.max(0, Number.isFinite(maxPatchBackups) ? Math.floor(maxPatchBackups) : 20);
     this.logger = logger;
     this.now = now;
     this.writeQueue = Promise.resolve();
@@ -169,18 +172,34 @@ export class SqliteStore {
   async writeCatalogPatch(patch) {
     const existing = this.readCatalogPatch();
     const existingHasData = Object.keys(existing).length > 0;
-    if (existingHasData) {
+    if (existingHasData && this.maxPatchBackups > 0) {
       await writeFile(
         path.join(this.dataDir, `catalog-patch-${Date.now()}.json.bak`),
         JSON.stringify(existing, null, 2),
         "utf8",
       );
+      await this.prunePatchBackups();
     }
 
     const next = { ...patch, updatedAt: this.now() };
     this.writeCatalogPatchInternal(next, { recordChange: true });
     await this.persist();
     return next;
+  }
+
+  async prunePatchBackups() {
+    try {
+      const files = (await readdir(this.dataDir))
+        .filter((name) => /^catalog-patch-\d+\.json\.bak$/.test(name))
+        .sort();
+      const excess = files.length - this.maxPatchBackups;
+      if (excess <= 0) return;
+      for (const stale of files.slice(0, excess)) {
+        await unlink(path.join(this.dataDir, stale)).catch(() => {});
+      }
+    } catch {
+      // Ignore cleanup errors
+    }
   }
 
   async importLegacyFilesOnce() {

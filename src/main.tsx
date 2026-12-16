@@ -1,8 +1,9 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
-import AdminApp from "./AdminApp";
 import App from "./App";
 import "./styles.css";
+
+const AdminApp = lazy(() => import("./AdminApp"));
 
 function getAppPath() {
   const base = import.meta.env.BASE_URL || "/";
@@ -13,10 +14,16 @@ function getAppPath() {
   return pathname;
 }
 
-const Root = getAppPath().startsWith("/admin") ? AdminApp : App;
+const isAdminRoute = getAppPath().startsWith("/admin");
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <Root />
+    {isAdminRoute ? (
+      <Suspense fallback={<div className="loadingShell">正在加载后台工作台…</div>}>
+        <AdminApp />
+      </Suspense>
+    ) : (
+      <App />
+    )}
   </React.StrictMode>,
 );

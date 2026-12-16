@@ -15,12 +15,12 @@ import {
   ShieldCheck,
   Shuffle,
   SlidersHorizontal,
-  Sparkles,
   Utensils,
   X,
 } from "lucide-react";
-import { foodCatalog, officialCanteenAreas } from "./data/catalog";
-import { applyCatalogPatch } from "./data/catalogPatch";
+import { staticOfficialCanteenAreas } from "./data/canteenAreas";
+import { initialFastCatalog, loadFullCatalog } from "./data/catalogAsync";
+import { applyCatalogPatch, emptyCatalogPatch, type CatalogPatch } from "./data/catalogPatch";
 import { loadCatalogPatch } from "./data/catalogPatchApi";
 import {
   exportSubmissions,
@@ -101,7 +101,10 @@ function App() {
   const [feedbackTarget, setFeedbackTarget] = useState<FeedbackTarget | null>(null);
   const [showReviewQueue, setShowReviewQueue] = useState(false);
   const [submissionNotice, setSubmissionNotice] = useState("");
-  const [catalog, setCatalog] = useState(foodCatalog);
+  const [baseCatalog, setBaseCatalog] = useState<FoodVendor[]>(initialFastCatalog);
+  const [catalogPatch, setCatalogPatch] = useState<CatalogPatch>(emptyCatalogPatch);
+  const [isLoadingFullCatalog, setIsLoadingFullCatalog] = useState(true);
+  const catalog = useMemo(() => applyCatalogPatch(baseCatalog, catalogPatch), [baseCatalog, catalogPatch]);
 
   const activePreference = useMemo(
     () => ({ ...preference, randomnessSeed, recentItemIds }),
@@ -116,7 +119,7 @@ function App() {
         .join(" · ")
     : "";
   const dineInAreaOptions = useMemo(() => {
-    const realAreas = officialCanteenAreas
+    const realAreas = staticOfficialCanteenAreas
       .filter((source) => source.campus === preference.campus)
       .map((source) => source.area);
     const communityAreas = preference.campus === "south" ? communityAreaPresets : [];
@@ -124,6 +127,10 @@ function App() {
     return Array.from(new Set([...realAreas, ...communityAreas]));
   }, [preference.campus]);
   const isDineInSelected = preference.selectedChannels.some((channel) => channel === "canteen" || channel === "nearby");
+  const campusVendorCount = useMemo(
+    () => catalog.filter((vendor) => vendor.campus === preference.campus).length,
+    [catalog, preference.campus],
+  );
   useEffect(() => {
     let cancelled = false;
     loadServerSubmissions()
@@ -141,10 +148,20 @@ function App() {
 
   useEffect(() => {
     let cancelled = false;
+    loadFullCatalog()
+      .then((fullCatalog) => {
+        if (cancelled) return;
+        setBaseCatalog(fullCatalog);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIsLoadingFullCatalog(false);
+      });
+
     loadCatalogPatch()
       .then((patch) => {
         if (cancelled) return;
-        setCatalog(applyCatalogPatch(foodCatalog, patch));
+        setCatalogPatch(patch);
       })
       .catch(() => {});
 
@@ -195,46 +212,55 @@ function App() {
     <main className="appShell">
       <section className="controlRail" aria-label="推荐偏好">
         <div className="brandBlock">
-          <div className="brandMark">
-            <Utensils size={22} />
+          <div className="brandMark" aria-hidden="true">
+            <span>食</span>
           </div>
           <div>
-            <p className="eyebrow">XDU FOOD ORACLE</p>
-            <h1>西电今天吃什么</h1>
+            <p className="eyebrow">西电校园食单</p>
+            <h1>今天吃什么</h1>
           </div>
         </div>
 
         <section className="quickPickCard" aria-label="当前推荐">
           <div className="quickPickHeader">
-            <span>当前推荐</span>
-            <strong>{recommendations.length > 0 ? `${recommendations.length} 个可选` : "暂无结果"}</strong>
+            <span>今日首推</span>
+            <strong>{recommendations.length > 0 ? `共 ${recommendations.length} 项` : isLoadingFullCatalog ? "加载中" : "暂无匹配"}</strong>
           </div>
           {top ? (
             <>
               <h2>{top.item.name}</h2>
-              <p>{formatVendorTitle(top.vendor)}</p>
+              <p className="quickPickVendor">{formatVendorTitle(top.vendor)}</p>
               <div className="quickPickMeta">
-                <span title={formatChannelList(top.vendor)}>{formatChannelList(top.vendor)}</span>
-                <span title={topLocation}>{topLocation}</span>
+                <span className="quickPickChannel" title={formatChannelList(top.vendor)}>
+                  {formatChannelList(top.vendor)}
+                </span>
+                <span className="quickPickLoc" title={topLocation}>
+                  {topLocation}
+                </span>
               </div>
               <div className="quickPickActions">
-                <button onClick={reshuffleRecommendations}>
-                  <Shuffle size={16} />
+                <button type="button" onClick={reshuffleRecommendations}>
+                  <Shuffle size={15} />
                   换一批
                 </button>
-                <button onClick={() => rememberChoice()}>
-                  <Check size={16} />
-                  吃这个
+                <button type="button" onClick={() => rememberChoice()}>
+                  <Check size={15} />
+                  就吃这个
                 </button>
               </div>
+            </>
+          ) : isLoadingFullCatalog ? (
+            <>
+              <h2>正在翻开菜单…</h2>
+              <p className="quickPickVendor">正在加载{campusLabels[preference.campus]}食堂档口数据。</p>
             </>
           ) : (
             <>
               <h2>暂时没有合适餐品</h2>
-              <p>放宽主类别、换餐别，或换一个堂食地点。</p>
+              <p className="quickPickVendor">放宽主类别、换个餐别，或取消单个地点限制试试。</p>
               <div className="quickPickActions single">
-                <button onClick={() => setPreference(defaultPreference)}>
-                  <RotateCcw size={16} />
+                <button type="button" onClick={() => setPreference(defaultPreference)}>
+                  <RotateCcw size={15} />
                   重置筛选
                 </button>
               </div>
@@ -345,7 +371,7 @@ function App() {
 
         <div className="fieldGroup">
           <div className="fieldHeader">
-            <Sparkles size={17} />
+            <Utensils size={16} />
             <span>想吃</span>
           </div>
           <div className="preferenceStack">
@@ -423,11 +449,13 @@ function App() {
       <section className="resultStage">
         <header className="resultHeader">
           <div>
-            <p className="eyebrow">更多选择</p>
-            <h2>推荐列表</h2>
+            <p className="eyebrow">
+              {campusLabels[preference.campus]} · {mealPeriodLabels[preference.mealPeriod]}
+            </p>
+            <h2>本顿可选</h2>
           </div>
-          <span>
-            {campusLabels[preference.campus]} · {mealPeriodLabels[preference.mealPeriod]}
+          <span className="resultSummary">
+            收录 {campusVendorCount} 家档口与商户{isLoadingFullCatalog ? " · 补全食堂中" : ""}
           </span>
         </header>
 
@@ -444,7 +472,10 @@ function App() {
             <article className={index === 0 ? "foodCard primary" : "foodCard"} key={`${result.vendor.id}-${result.item.id}`}>
               <div className="cardTop">
                 <div>
-                  <span className="rank">#{index + 1}</span>
+                  <div className="rankRow">
+                    <span className="rank">{String(index + 1).padStart(2, "0")}</span>
+                    {index === 0 ? <span className="primaryBadge">首推</span> : null}
+                  </div>
                   <h3>{result.item.name}</h3>
                   <p>{formatVendorTitle(result.vendor)}</p>
                 </div>
@@ -452,28 +483,30 @@ function App() {
 
               <div className="metaLine">
                 <span className="metaPill" title={formatChannelList(result.vendor)}>
-                  {vendorChannels(result.vendor).includes("delivery") ? <Bike size={15} /> : <Building2 size={15} />}
+                  {vendorChannels(result.vendor).includes("delivery") ? <Bike size={14} /> : <Building2 size={14} />}
                   <span className="metaText">{formatChannelList(result.vendor)}</span>
                 </span>
                 <span className="metaPill" title={result.vendor.locationHint ?? result.vendor.area}>
-                  <MapPin size={15} />
+                  <MapPin size={14} />
                   <span className="metaText">{result.vendor.locationHint ?? result.vendor.area}</span>
                 </span>
               </div>
 
               <div className="tagRow">
                 {visibleFoodTypes(result.item.types).map((type) => (
-                  <span key={type}>{foodTypeLabels[type]}</span>
+                  <span key={type} data-type={type}>
+                    {foodTypeLabels[type]}
+                  </span>
                 ))}
               </div>
 
               <div className="feedbackActions">
-                <button onClick={() => setFeedbackTarget({ mode: "correction", vendor: result.vendor, item: result.item })}>
-                  <MessageSquarePlus size={15} />
+                <button type="button" onClick={() => setFeedbackTarget({ mode: "correction", vendor: result.vendor, item: result.item })}>
+                  <MessageSquarePlus size={14} />
                   纠错
                 </button>
-                <button onClick={() => rememberChoice(result)}>
-                  <Check size={15} />
+                <button type="button" onClick={() => rememberChoice(result)}>
+                  <Check size={14} />
                   记为吃过
                 </button>
               </div>

@@ -272,8 +272,8 @@ function AdminApp() {
     <main className="adminShell">
       <header className="adminTopbar">
         <div>
-          <p className="eyebrow">XDU FOOD ORACLE ADMIN</p>
-          <h1>反馈与菜单后台</h1>
+          <p className="eyebrow">西电食单 · 管理后台</p>
+          <h1>反馈与菜单维护</h1>
         </div>
         <div className="adminAuth">
           <KeyRound size={16} />

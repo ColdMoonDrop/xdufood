@@ -25,6 +25,10 @@ const maxAttachmentDataUrlBytes = Number(process.env.MAX_ATTACHMENT_DATA_URL_BYT
 const postRateWindowMs = Number(process.env.POST_RATE_WINDOW_MS || 10 * 60 * 1000);
 const postRateLimit = Number(process.env.POST_RATE_LIMIT || 20);
 const trustProxy = /^(1|true|yes)$/i.test(process.env.TRUST_PROXY || "");
+const allowedCorsOrigins = (process.env.CORS_ORIGIN || "")
+  .split(",")
+  .map((entry) => entry.trim())
+  .filter(Boolean);
 const postRateBuckets = new Map();
 
 const textFields = [
@@ -67,7 +71,7 @@ const server = createServer(async (request, response) => {
     if (statusCode >= 500) {
       console.error("[site-server] request failed", error);
     }
-    sendJson(response, statusCode, { ok: false, error: error?.message || "internal_server_error" });
+    sendJson(request, response, statusCode, { ok: false, error: error?.message || "internal_server_error" });
   }
 });
 
@@ -81,7 +85,7 @@ async function route(request, response) {
   const url = new URL(request.url || "/", `http://${request.headers.host || "localhost"}`);
 
   if (request.method === "OPTIONS") {
-    response.writeHead(204, corsHeaders());
+    response.writeHead(204, corsHeaders(request));
     response.end();
     return;
   }
@@ -89,7 +93,7 @@ async function route(request, response) {
   if (url.pathname === "/api/health" && request.method === "GET") {
     const submissions = await readSubmissions();
     const patch = await readCatalogPatch();
-    sendJson(response, 200, {
+    sendJson(request, response, 200, {
       ok: true,
       service: "xdu-food-oracle",
       storage: store.info().kind,
@@ -106,27 +110,27 @@ async function route(request, response) {
     const submissions = (await readSubmissions()).map((entry) =>
       includePrivate ? entry : redactPrivateFields(entry),
     );
-    sendJson(response, 200, { ok: true, submissions });
+    sendJson(request, response, 200, { ok: true, submissions });
     return;
   }
 
   if (url.pathname === "/api/catalog-patch" && request.method === "GET") {
-    sendJson(response, 200, { ok: true, patch: await readCatalogPatch() });
+    sendJson(request, response, 200, { ok: true, patch: await readCatalogPatch() });
     return;
   }
 
   if (url.pathname === "/api/admin/submissions" && request.method === "GET") {
     if (!isAdmin(request)) {
-      sendJson(response, 401, { ok: false, error: "admin_token_required" });
+      sendJson(request, response, 401, { ok: false, error: "admin_token_required" });
       return;
     }
-    sendJson(response, 200, { ok: true, submissions: await readSubmissions() });
+    sendJson(request, response, 200, { ok: true, submissions: await readSubmissions() });
     return;
   }
 
   if (url.pathname.startsWith("/api/admin/submissions/") && request.method === "PATCH") {
     if (!isAdmin(request)) {
-      sendJson(response, 401, { ok: false, error: "admin_token_required" });
+      sendJson(request, response, 401, { ok: false, error: "admin_token_required" });
       return;
     }
     const id = decodeURIComponent(url.pathname.slice("/api/admin/submissions/".length));
@@ -135,49 +139,49 @@ async function route(request, response) {
       ? body.status
       : "";
     if (!id || !status) {
-      sendJson(response, 400, { ok: false, error: "invalid_submission_status" });
+      sendJson(request, response, 400, { ok: false, error: "invalid_submission_status" });
       return;
     }
     const submissions = await updateSubmission(id, { status });
-    sendJson(response, 200, { ok: true, submissions });
+    sendJson(request, response, 200, { ok: true, submissions });
     return;
   }
 
   if (url.pathname === "/api/admin/catalog-patch" && request.method === "PUT") {
     if (!isAdmin(request)) {
-      sendJson(response, 401, { ok: false, error: "admin_token_required" });
+      sendJson(request, response, 401, { ok: false, error: "admin_token_required" });
       return;
     }
     const body = await readJsonBody(request);
     const patch = await writeCatalogPatch(normalizeCatalogPatch(body));
-    sendJson(response, 200, { ok: true, patch });
+    sendJson(request, response, 200, { ok: true, patch });
     return;
   }
 
   if (url.pathname === "/api/submissions" && request.method === "POST") {
     if (!checkPostRateLimit(request)) {
-      sendJson(response, 429, { ok: false, error: "rate_limited" });
+      sendJson(request, response, 429, { ok: false, error: "rate_limited" });
       return;
     }
     const body = await readJsonBody(request);
     const submission = normalizeSubmission(body);
     const saved = await store.addSubmission(submission);
-    sendJson(response, 201, { ok: true, submission: redactPrivateFields(saved) });
+    sendJson(request, response, 201, { ok: true, submission: redactPrivateFields(saved) });
     return;
   }
 
   if (url.pathname === "/api/submissions" && request.method === "DELETE") {
     if (!isAdmin(request)) {
-      sendJson(response, 401, { ok: false, error: "admin_token_required" });
+      sendJson(request, response, 401, { ok: false, error: "admin_token_required" });
       return;
     }
     const backup = await store.clearSubmissions();
-    sendJson(response, 200, { ok: true, backup });
+    sendJson(request, response, 200, { ok: true, backup });
     return;
   }
 
   if (url.pathname.startsWith("/api/")) {
-    sendJson(response, 404, { ok: false, error: "not_found" });
+    sendJson(request, response, 404, { ok: false, error: "not_found" });
     return;
   }
 
@@ -412,17 +416,23 @@ function isAdmin(request) {
   return timingSafeEqual(a, b);
 }
 
-function sendJson(response, statusCode, payload) {
+function sendJson(request, response, statusCode, payload) {
   response.writeHead(statusCode, {
-    ...corsHeaders(),
+    ...corsHeaders(request),
     "Content-Type": "application/json;charset=utf-8",
   });
   response.end(JSON.stringify(payload));
 }
 
-function corsHeaders() {
+function corsHeaders(request) {
+  const requestOrigin = typeof request?.headers?.origin === "string" ? request.headers.origin : "";
+  let allowOrigin = "*";
+  if (allowedCorsOrigins.length > 0) {
+    allowOrigin = allowedCorsOrigins.includes(requestOrigin) ? requestOrigin : allowedCorsOrigins[0];
+  }
   return {
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": allowOrigin,
+    ...(allowedCorsOrigins.length > 0 ? { Vary: "Origin" } : {}),
     "Access-Control-Allow-Headers": "Content-Type, X-Admin-Token",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   };
