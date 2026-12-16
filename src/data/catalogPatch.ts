@@ -43,7 +43,26 @@ export function applyCatalogPatch(baseCatalog: FoodVendor[], patch: CatalogPatch
       };
     });
 
-  const addedVendors = patch.addedVendors.filter((vendor) => !hiddenVendors.has(vendor.id));
+  const addedVendors = patch.addedVendors
+    .filter((vendor) => !hiddenVendors.has(vendor.id))
+    .map((vendor) => {
+      const vendorPatch = patch.vendorOverrides[vendor.id] ?? {};
+      const patchedVendor: FoodVendor = {
+        ...vendor,
+        ...vendorPatch,
+        items: vendor.items
+          .filter((item) => !hiddenItems.has(itemKey(vendor.id, item.id)))
+          .map((item) => ({
+            ...item,
+            ...(patch.itemOverrides[itemKey(vendor.id, item.id)] ?? {}),
+          })),
+      };
+      const extraItems = patch.addedItems[vendor.id] ?? [];
+      return {
+        ...patchedVendor,
+        items: [...patchedVendor.items, ...extraItems.filter((item) => !hiddenItems.has(itemKey(vendor.id, item.id)))],
+      };
+    });
   return [...patchedBase, ...addedVendors];
 }
 

@@ -114,7 +114,7 @@ function AdminApp() {
       setSubmissions(await loadAdminSubmissions(token));
       setNotice("后台数据已刷新。");
     } catch {
-      setNotice("管理员令牌无效，或手机后端暂时不可用。");
+      setNotice("管理员令牌无效，或后端服务暂时不可用。");
     }
   }
 

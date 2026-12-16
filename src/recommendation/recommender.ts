@@ -150,11 +150,15 @@ function scoreCandidate(
   }
 
   if (vendor.campus !== preference.campus) {
-    score -= 100;
-    warnings.push("不在当前校区");
-  } else {
-    score += 10;
+    return {
+      vendor,
+      item,
+      score: 0,
+      reasons,
+      warnings: ["不在当前校区"],
+    };
   }
+  score += 10;
 
   if (!item.available.includes(preference.mealPeriod)) {
     return {
@@ -233,23 +237,31 @@ function scoreCandidate(
   }
 
   if (preference.needVegetarian) {
-    if (item.types.includes("vegetarian")) {
-      score += 16;
-      reasons.push("素食友好");
-    } else {
-      score -= 60;
-      warnings.push("不满足素食需求");
+    if (!item.types.includes("vegetarian")) {
+      return {
+        vendor,
+        item,
+        score: 0,
+        reasons,
+        warnings: ["不满足素食需求"],
+      };
     }
+    score += 16;
+    reasons.push("素食友好");
   }
 
   if (preference.needHalal) {
-    if (item.types.includes("halal") || vendor.tags.includes("halal")) {
-      score += 18;
-      reasons.push("清真友好");
-    } else {
-      score -= 80;
-      warnings.push("不满足清真需求");
+    if (!(item.types.includes("halal") || vendor.tags.includes("halal"))) {
+      return {
+        vendor,
+        item,
+        score: 0,
+        reasons,
+        warnings: ["不满足清真需求"],
+      };
     }
+    score += 18;
+    reasons.push("清真友好");
   }
 
   if (typeof vendor.rating === "number") {

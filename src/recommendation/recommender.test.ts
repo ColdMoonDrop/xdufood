@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { foodCatalog } from "../data/catalog";
+import { applyCatalogPatch, emptyCatalogPatch, itemKey } from "../data/catalogPatch";
 import {
   xduWechatTextCanteenSourceSummary,
   xduWechatTextCanteenVendors,
@@ -526,5 +527,64 @@ describe("recommendFood", () => {
         ]).not.toContain(item.name);
       }
     }
+  });
+
+  it("treats vegetarian and halal requirements as strict hard filters", () => {
+    const vegResults = recommendFood(foodCatalog, {
+      ...basePreference,
+      needVegetarian: true,
+    });
+    expect(vegResults.length).toBeGreaterThan(0);
+    expect(vegResults.every((result) => result.item.types.includes("vegetarian"))).toBe(true);
+
+    const halalResults = recommendFood(foodCatalog, {
+      ...basePreference,
+      needHalal: true,
+    });
+    expect(halalResults.length).toBeGreaterThan(0);
+    expect(halalResults.every((result) => result.item.types.includes("halal") || result.vendor.tags.includes("halal"))).toBe(true);
+  });
+
+  it("applies hiddenItemIds to admin-added vendors in applyCatalogPatch", () => {
+    const addedVendor: FoodVendor = {
+      id: "admin-added-vendor",
+      name: "后台新增店",
+      campus: "south",
+      channel: "nearby",
+      area: "新综",
+      distanceMinutes: 9,
+      tags: ["rice"],
+      source: "后台修订",
+      updatedAt: "2026-12-16",
+      items: [
+        {
+          id: "dish-keep",
+          name: "保留菜",
+          types: ["rice"],
+          heat: "none",
+          popularity: 0.8,
+          available: ["lunch", "dinner"],
+          description: "保留",
+        },
+        {
+          id: "dish-hide",
+          name: "隐藏菜",
+          types: ["rice"],
+          heat: "none",
+          popularity: 0.8,
+          available: ["lunch", "dinner"],
+          description: "隐藏",
+        },
+      ],
+    };
+
+    const patched = applyCatalogPatch([], {
+      ...emptyCatalogPatch,
+      addedVendors: [addedVendor],
+      hiddenItemIds: [itemKey("admin-added-vendor", "dish-hide")],
+    });
+
+    expect(patched).toHaveLength(1);
+    expect(patched[0].items.map((item) => item.id)).toEqual(["dish-keep"]);
   });
 });

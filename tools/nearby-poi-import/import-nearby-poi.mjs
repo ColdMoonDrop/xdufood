@@ -4,11 +4,13 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..", "..");
+await loadDotEnv(path.join(repoRoot, ".env"));
 const defaultOutputDir = path.join(repoRoot, "data", "nearby-poi");
 const fetchedAt = new Date().toISOString();
 
 const args = new Set(process.argv.slice(2));
 const probeOnly = args.has("--probe");
+const skipOsm = args.has("--skip-osm");
 const outputDir = getArgValue("--output", defaultOutputDir);
 const locationsPath = getArgValue("--locations", path.join(__dirname, "locations.json"));
 const manualSeedsPath = getArgValue("--manual-seeds", path.join(__dirname, "manual-public-seeds.json"));
@@ -31,8 +33,12 @@ const report = {
 const records = [];
 
 records.push(...normalizeManualSeeds(manualSeeds));
-records.push(...await queryOpenStreetMap(locations));
-records.push(...await queryAmap(locations, keywords, amapKey));
+if (!skipOsm) {
+  records.push(...await queryOpenStreetMap(locations));
+} else {
+  report.sources.push({ name: "openstreetmap-overpass", status: "skipped", message: "Skipped via --skip-osm." });
+}
+records.push(...await queryAmap(locations, amapKey));
 records.push(...await queryBaidu(locations, keywords, baiduAk));
 
 const deduped = dedupe(records);
@@ -158,7 +164,7 @@ async function queryOpenStreetMap(locations) {
   return results;
 }
 
-async function queryAmap(locations, keywords, key) {
+async function queryAmap(locations, key) {
   if (!key) {
     report.sources.push({
       name: "amap-web-service",
@@ -169,57 +175,104 @@ async function queryAmap(locations, keywords, key) {
   }
 
   const results = [];
+  const seenPoiIds = new Set();
+  let requestCount = 0;
+
   for (const location of locations) {
-    for (const keyword of keywords) {
-      const url = new URL("https://restapi.amap.com/v3/place/around");
+    const [gcjLng, gcjLat] = location.gcj02Longitude && location.gcj02Latitude
+      ? [Number(location.gcj02Longitude), Number(location.gcj02Latitude)]
+      : wgs84ToGcj02(Number(location.longitude), Number(location.latitude));
+    const locationParam = `${gcjLng.toFixed(6)},${gcjLat.toFixed(6)}`;
+
+    for (let pageNum = 1; pageNum <= 10; pageNum += 1) {
+      if (requestCount > 0) await sleep(350);
+      requestCount += 1;
+
+      const url = new URL("https://restapi.amap.com/v5/place/around");
       url.search = new URLSearchParams({
         key,
-        location: `${location.longitude},${location.latitude}`,
-        keywords: keyword,
+        location: locationParam,
         types: "050000",
         radius: String(location.radiusMeters),
-        offset: "25",
-        page: "1",
-        extensions: "base",
-        output: "json",
+        page_size: "25",
+        page_num: String(pageNum),
+        show_fields: "business",
+        sortrule: "distance",
       });
       const payload = await fetchJson(url);
       if (payload.status !== "1") {
-        report.sources.push({ name: "amap-web-service", status: "error", message: `${payload.info || "unknown"} ${payload.infocode || ""}`.trim() });
+        report.sources.push({
+          name: "amap-web-service",
+          status: "error",
+          count: results.length,
+          message: `${payload.info || "unknown"} ${payload.infocode || ""}`.trim(),
+        });
         return results;
       }
-      for (const poi of payload.pois || []) {
-        if (ignoredPoiNames.has(poi.name)) continue;
+
+      const pois = payload.pois || [];
+      for (const poi of pois) {
+        if (!poi.name || ignoredPoiNames.has(poi.name)) continue;
+        const dedupePoiKey = `${location.area}|${poi.id || poi.name}`;
+        if (seenPoiIds.has(dedupePoiKey)) continue;
+        seenPoiIds.add(dedupePoiKey);
+
         const [longitude = "", latitude = ""] = String(poi.location || "").split(",");
+        const biz = poi.business || {};
+        const openTime = flatten(biz.opentime_today || biz.opentime_week || "");
+        const tag = Array.from(
+          new Set(
+            [biz.tag, biz.keytag, biz.rectag]
+              .map(flatten)
+              .filter(Boolean)
+              .flatMap((text) => text.split(/[;,；，]+/))
+              .map((s) => s.trim())
+              .filter(Boolean),
+          ),
+        ).join(";");
+
         results.push({
           id: stableId("amap", poi.id || poi.name, location.area),
+          amapId: poi.id || "",
           platform: "amap",
-          source: "高德地图 Web 服务 POI",
+          source: "高德地图 Web 服务 v5 POI",
           sourceMethod: "poi-api",
-          sourceUrl: "https://lbs.amap.com/api/webservice/guide/api/search",
-          sourceTitle: "高德地图 Web服务 API 搜索 POI",
+          sourceUrl: "https://lbs.amap.com/api/webservice/guide/api-advanced/newpoisearch",
+          sourceTitle: "高德地图 Web服务 API v5 周边搜索 POI",
           campus: location.campus,
           area: location.area,
           name: poi.name || "",
           category: poi.type || "",
           address: flatten(poi.address),
-          telephone: flatten(poi.tel),
+          telephone: flatten(biz.tel || poi.tel),
+          openTime,
+          rating: flatten(biz.rating),
+          cost: flatten(biz.cost),
+          tag,
+          distanceMeters: flatten(poi.distance),
           floor: "",
           locationHint: location.name,
           latitude,
           longitude,
           confidence: "medium",
           reviewStatus: "pending",
-          menuStatus: "missing",
+          menuStatus: tag ? "partial-tags" : "missing",
           supportsDelivery: "unknown",
           fetchedAt,
-          note: "POI only; menu and whether it serves students need review.",
+          note: "AMap v5 GCJ-02 POI; verify menu and current status before production.",
         });
       }
+
+      if (pois.length < 25) break;
     }
   }
 
-  report.sources.push({ name: "amap-web-service", status: "ok", count: results.length });
+  report.sources.push({
+    name: "amap-web-service",
+    status: "ok",
+    count: results.length,
+    message: `AMap v5 around search completed in ${requestCount} requests (GCJ-02).`,
+  });
   return results;
 }
 
@@ -307,6 +360,11 @@ function dedupe(records) {
     existing.sourceUrl = existing.sourceUrl || record.sourceUrl;
     existing.address = existing.address || record.address;
     existing.telephone = existing.telephone || record.telephone;
+    existing.openTime = existing.openTime || record.openTime || "";
+    existing.rating = existing.rating || record.rating || "";
+    existing.cost = existing.cost || record.cost || "";
+    existing.tag = existing.tag || record.tag || "";
+    existing.distanceMeters = existing.distanceMeters || record.distanceMeters || "";
     existing.latitude = existing.latitude || record.latitude;
     existing.longitude = existing.longitude || record.longitude;
     existing.note = `${existing.note || ""}${existing.note ? " " : ""}Duplicate source: ${record.platform}.`.trim();
@@ -321,6 +379,11 @@ function toCsv(records) {
     "name",
     "platform",
     "category",
+    "openTime",
+    "rating",
+    "cost",
+    "tag",
+    "distanceMeters",
     "floor",
     "locationHint",
     "address",
@@ -362,4 +425,59 @@ function normalizeText(value) {
 
 function flatten(value) {
   return Array.isArray(value) ? value.filter(Boolean).join(";") : String(value || "");
+}
+
+async function loadDotEnv(filePath) {
+  try {
+    const raw = await readFile(filePath, "utf8");
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) continue;
+      const eq = trimmed.indexOf("=");
+      if (eq <= 0) continue;
+      const key = trimmed.slice(0, eq).trim();
+      let val = trimmed.slice(eq + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      if (!(key in process.env)) {
+        process.env[key] = val;
+      }
+    }
+  } catch {
+    // .env is optional
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function wgs84ToGcj02(lng, lat) {
+  const a = 6378245.0;
+  const ee = 0.00669342162296594323;
+  const pi = Math.PI;
+  const transformLat = (x, y) => {
+    let ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+    ret += ((20.0 * Math.sin(6.0 * x * pi) + 20.0 * Math.sin(2.0 * x * pi)) * 2.0) / 3.0;
+    ret += ((20.0 * Math.sin(y * pi) + 40.0 * Math.sin((y / 3.0) * pi)) * 2.0) / 3.0;
+    ret += ((160.0 * Math.sin((y / 12.0) * pi) + 320 * Math.sin((y * pi) / 30.0)) * 2.0) / 3.0;
+    return ret;
+  };
+  const transformLng = (x, y) => {
+    let ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+    ret += ((20.0 * Math.sin(6.0 * x * pi) + 20.0 * Math.sin(2.0 * x * pi)) * 2.0) / 3.0;
+    ret += ((20.0 * Math.sin(x * pi) + 40.0 * Math.sin((x / 3.0) * pi)) * 2.0) / 3.0;
+    ret += ((150.0 * Math.sin((x / 12.0) * pi) + 300.0 * Math.sin((x / 30.0) * pi)) * 2.0) / 3.0;
+    return ret;
+  };
+  let dLat = transformLat(lng - 105.0, lat - 35.0);
+  let dLng = transformLng(lng - 105.0, lat - 35.0);
+  const radLat = (lat / 180.0) * pi;
+  let magic = Math.sin(radLat);
+  magic = 1 - ee * magic * magic;
+  const sqrtMagic = Math.sqrt(magic);
+  dLat = (dLat * 180.0) / (((a * (1 - ee)) / (magic * sqrtMagic)) * pi);
+  dLng = (dLng * 180.0) / ((a / sqrtMagic) * Math.cos(radLat) * pi);
+  return [lng + dLng, lat + dLat];
 }

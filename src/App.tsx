@@ -175,7 +175,7 @@ function App() {
       setSubmissions(next);
       saveStudentSubmissions(next);
       setFeedbackTarget(null);
-      setSubmissionNotice("已提交到手机服务器审核队列，审核通过后再更新商家和菜品。");
+      setSubmissionNotice("已提交到服务器审核队列，审核通过后再更新商家和菜品。");
     } catch {
       const next = [submission, ...submissions];
       setSubmissions(next);

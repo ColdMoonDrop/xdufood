@@ -40,6 +40,9 @@ jobs:
             echo "VITE_PUBLIC_BASE=/${repo_name}/" >> "$GITHUB_ENV"
           fi
 
+      - name: Run tests
+        run: npm test
+
       - name: Build static frontend
         run: npm run build
         env:

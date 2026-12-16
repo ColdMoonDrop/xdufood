@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -24,6 +24,7 @@ const maxSubmissionAttachments = Number(process.env.MAX_SUBMISSION_ATTACHMENTS |
 const maxAttachmentDataUrlBytes = Number(process.env.MAX_ATTACHMENT_DATA_URL_BYTES || 1024 * 1024);
 const postRateWindowMs = Number(process.env.POST_RATE_WINDOW_MS || 10 * 60 * 1000);
 const postRateLimit = Number(process.env.POST_RATE_LIMIT || 20);
+const trustProxy = /^(1|true|yes)$/i.test(process.env.TRUST_PROXY || "");
 const postRateBuckets = new Map();
 
 const textFields = [
@@ -184,8 +185,14 @@ async function route(request, response) {
 }
 
 function checkPostRateLimit(request) {
-  const address = request.socket.remoteAddress || "unknown";
+  const forwarded = trustProxy ? String(request.headers["x-forwarded-for"] || "").split(",")[0].trim() : "";
+  const address = forwarded || request.socket.remoteAddress || "unknown";
   const now = Date.now();
+  if (postRateBuckets.size > 1000) {
+    for (const [key, entry] of postRateBuckets) {
+      if (now - entry.startedAt > postRateWindowMs) postRateBuckets.delete(key);
+    }
+  }
   const bucket = postRateBuckets.get(address);
   if (!bucket || now - bucket.startedAt > postRateWindowMs) {
     postRateBuckets.set(address, { startedAt: now, count: 1 });
@@ -196,11 +203,18 @@ function checkPostRateLimit(request) {
 }
 
 async function serveStatic(pathname, response) {
-  const decodedPath = decodeURIComponent(pathname);
+  let decodedPath;
+  try {
+    decodedPath = decodeURIComponent(pathname);
+  } catch {
+    response.writeHead(400);
+    response.end("Bad Request");
+    return;
+  }
   const normalized = path.normalize(decodedPath).replace(/^(\.\.[/\\])+/, "");
   const requestedPath = path.resolve(siteDir, `.${normalized}`);
 
-  if (!requestedPath.startsWith(siteDir)) {
+  if (requestedPath !== siteDir && !requestedPath.startsWith(`${siteDir}${path.sep}`)) {
     response.writeHead(403);
     response.end("Forbidden");
     return;
@@ -390,7 +404,12 @@ function redactPrivateFields(entry) {
 
 function isAdmin(request) {
   if (!adminToken) return false;
-  return request.headers["x-admin-token"] === adminToken;
+  const provided = request.headers["x-admin-token"];
+  if (typeof provided !== "string") return false;
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(adminToken, "utf8");
+  if (a.length !== b.length) return false;
+  return timingSafeEqual(a, b);
 }
 
 function sendJson(response, statusCode, payload) {
