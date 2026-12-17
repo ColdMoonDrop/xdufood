@@ -37,5 +37,44 @@
     "radiusMeters": 550,
     "sourceUrl": "https://lbs.amap.com/",
     "note": "GCJ-02 calibrated to 西安电子科技大学南校区家属区 & 教苑服务中心."
+  },
+  {
+    "id": "xdu-north-guanghua-road",
+    "campus": "north",
+    "area": "光华路",
+    "name": "西电北校区光华路（后街）",
+    "latitude": 34.2304,
+    "longitude": 108.9110,
+    "gcj02Latitude": 34.2287,
+    "gcj02Longitude": 108.9158,
+    "radiusMeters": 380,
+    "sourceUrl": "https://lbs.amap.com/",
+    "note": "GCJ-02 calibrated to 光华路 / 科技路西段 along XDU North Campus south edge."
+  },
+  {
+    "id": "xdu-north-taibai-road",
+    "campus": "north",
+    "area": "太白南路",
+    "name": "西电北校区太白南路东门周边",
+    "latitude": 34.2337,
+    "longitude": 108.9150,
+    "gcj02Latitude": 34.2320,
+    "gcj02Longitude": 108.9198,
+    "radiusMeters": 380,
+    "sourceUrl": "https://lbs.amap.com/",
+    "note": "GCJ-02 calibrated to 太白南路 east edge of XDU North Campus."
+  },
+  {
+    "id": "xdu-north-baisha-road",
+    "campus": "north",
+    "area": "白沙路",
+    "name": "西电北校区白沙路西门周边",
+    "latitude": 34.2342,
+    "longitude": 108.9082,
+    "gcj02Latitude": 34.2325,
+    "gcj02Longitude": 108.9130,
+    "radiusMeters": 380,
+    "sourceUrl": "https://lbs.amap.com/",
+    "note": "GCJ-02 calibrated to 白沙路 / 二环南路西段 west edge of XDU North Campus."
   }
 ]

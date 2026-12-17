@@ -88,7 +88,10 @@ const diningModeOptions = [
   { id: "delivery", label: "外卖", channels: ["delivery"] },
 ] satisfies Array<{ id: string; label: string; channels: Channel[] }>;
 
-const communityAreaPresets = ["老综", "新综", "家属区"];
+const communityAreaPresets: Record<Campus, string[]> = {
+  south: ["老综", "新综", "家属区"],
+  north: ["光华路", "白沙路", "太白南路"],
+};
 const defaultCommunityChannels: Channel[] = ["nearby", "delivery"];
 const maxSubmissionPhotos = 3;
 const adminHref = `${import.meta.env.BASE_URL}admin`;
@@ -122,7 +125,7 @@ function App() {
     const realAreas = staticOfficialCanteenAreas
       .filter((source) => source.campus === preference.campus)
       .map((source) => source.area);
-    const communityAreas = preference.campus === "south" ? communityAreaPresets : [];
+    const communityAreas = communityAreaPresets[preference.campus] ?? [];
 
     return Array.from(new Set([...realAreas, ...communityAreas]));
   }, [preference.campus]);
@@ -273,7 +276,7 @@ function App() {
             onClick={() =>
               setFeedbackTarget({
                 mode: "new-vendor",
-                areaPreset: "老综",
+                areaPreset: communityAreaPresets[preference.campus]?.[0] ?? "老综",
                 supportedChannels: defaultCommunityChannels,
               })
             }

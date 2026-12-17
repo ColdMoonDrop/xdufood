@@ -587,4 +587,45 @@ describe("recommendFood", () => {
     expect(patched).toHaveLength(1);
     expect(patched[0].items.map((item) => item.id)).toEqual(["dish-keep"]);
   });
+
+  it("includes North Campus nearby and delivery merchants with unique ids", () => {
+    const northPlatformVendors = communityPlatformVendors.filter((vendor) => vendor.campus === "north");
+    expect(northPlatformVendors.length).toBeGreaterThan(60);
+
+    const vendorIds = new Set<string>();
+    const itemIds = new Set<string>();
+    for (const vendor of communityPlatformVendors) {
+      expect(vendorIds.has(vendor.id)).toBe(false);
+      vendorIds.add(vendor.id);
+      for (const item of vendor.items) {
+        expect(itemIds.has(item.id)).toBe(false);
+        itemIds.add(item.id);
+      }
+    }
+
+    const northDelivery = recommendFood(foodCatalog, {
+      ...basePreference,
+      campus: "north",
+      selectedChannels: ["delivery"],
+    });
+    expect(northDelivery.length).toBeGreaterThan(0);
+    expect(northDelivery.every((result) => result.vendor.campus === "north")).toBe(true);
+
+    const northGuanghua = recommendFood(foodCatalog, {
+      ...basePreference,
+      campus: "north",
+      selectedChannels: ["nearby"],
+      canteenAreas: ["光华路"],
+    });
+    expect(northGuanghua.length).toBeGreaterThan(0);
+    expect(northGuanghua.every((result) => result.vendor.area === "光华路")).toBe(true);
+
+    const northHalal = recommendFood(foodCatalog, {
+      ...basePreference,
+      campus: "north",
+      needHalal: true,
+    });
+    expect(northHalal.length).toBeGreaterThan(0);
+    expect(northHalal.every((result) => result.item.types.includes("halal") || result.vendor.tags.includes("halal"))).toBe(true);
+  });
 });
