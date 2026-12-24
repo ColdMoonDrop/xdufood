@@ -1,0 +1,597 @@
+.universePage {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  min-height: 600px;
+  overflow: hidden;
+  user-select: none;
+  background: linear-gradient(180deg, #1b6ed0 0%, #4b9eea 38%, #9bd0f7 66%, #d9efff 100%);
+  font-family: var(--font-sans);
+}
+
+/* Soft drifting clouds in the Bliss-inspired blue sky */
+.universeClouds {
+  position: absolute;
+  inset: 0 0 42%;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.cloud {
+  position: absolute;
+  border-radius: 999px;
+  background: radial-gradient(ellipse at 50% 45%, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.72) 55%, rgba(255, 255, 255, 0) 100%);
+  filter: blur(8px);
+  animation: cloudDrift linear infinite;
+}
+
+.cloud.c1 {
+  top: 9%;
+  left: 6%;
+  width: 340px;
+  height: 92px;
+  opacity: 0.85;
+  animation-duration: 58s;
+}
+
+.cloud.c2 {
+  top: 22%;
+  left: 42%;
+  width: 260px;
+  height: 70px;
+  opacity: 0.75;
+  animation-duration: 74s;
+  animation-delay: -18s;
+}
+
+.cloud.c3 {
+  top: 12%;
+  left: 72%;
+  width: 310px;
+  height: 82px;
+  opacity: 0.82;
+  animation-duration: 64s;
+  animation-delay: -32s;
+}
+
+.cloud.c4 {
+  top: 34%;
+  left: 14%;
+  width: 220px;
+  height: 54px;
+  opacity: 0.65;
+  animation-duration: 82s;
+  animation-delay: -40s;
+}
+
+@keyframes cloudDrift {
+  0% {
+    transform: translateX(-8vw);
+  }
+  50% {
+    transform: translateX(8vw);
+  }
+  100% {
+    transform: translateX(-8vw);
+  }
+}
+
+/* Rolling sunlit green hillside */
+.meadowBackHill {
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  bottom: -14%;
+  height: 62%;
+  border-radius: 62% 38% 0 0 / 34% 48% 0 0;
+  background:
+    radial-gradient(ellipse at 72% 14%, rgba(164, 219, 86, 0.7) 0%, rgba(110, 179, 52, 0.25) 38%, transparent 70%),
+    linear-gradient(172deg, #6ab337 0%, #4d9425 46%, #346d18 100%);
+  box-shadow: inset 0 18px 42px rgba(203, 240, 128, 0.28);
+  transform: rotate(-3.2deg);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.meadowFrontHill {
+  position: absolute;
+  left: -15%;
+  right: -10%;
+  bottom: -24%;
+  height: 56%;
+  border-radius: 56% 44% 0 0 / 26% 44% 0 0;
+  background:
+    radial-gradient(ellipse at 65% 8%, rgba(154, 214, 72, 0.48) 0%, transparent 55%),
+    repeating-linear-gradient(
+      96deg,
+      rgba(255, 255, 255, 0.025) 0 2px,
+      rgba(18, 48, 8, 0.03) 2px 5px
+    ),
+    linear-gradient(176deg, #5da82c 0%, #42831d 48%, #2a5912 100%);
+  box-shadow:
+    0 -8px 26px rgba(34, 78, 16, 0.22),
+    inset 0 10px 28px rgba(190, 236, 108, 0.22);
+  transform: rotate(-3.8deg);
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* Top floating bar */
+.universeTopbar {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  z-index: 45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.universeTopLeft,
+.universeTopRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  flex-wrap: wrap;
+}
+
+.universeGlassBtn,
+.universeTitlePill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 999px;
+  color: #1c1917;
+  background: rgba(255, 253, 249, 0.86);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 16px rgba(15, 38, 72, 0.14);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.universeGlassBtn:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 253, 249, 0.98);
+}
+
+.universeGlassBtn.playing {
+  border-color: rgba(184, 64, 27, 0.45);
+  color: #8f2d12;
+  background: rgba(255, 246, 240, 0.94);
+}
+
+.universeTitlePill {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 700;
+  color: #6b1d1b;
+}
+
+.universeTitlePill small {
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6b5f58;
+}
+
+/* Autoplay nudge banner when browser requires user tap */
+.universeAudioBanner {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 44;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 999px;
+  color: #fffdf9;
+  background: rgba(155, 44, 22, 0.92);
+  box-shadow: 0 10px 28px rgba(28, 25, 23, 0.28);
+  font-size: 13px;
+  font-weight: 600;
+  animation: nudgeFloat 1.8s ease-in-out infinite;
+}
+
+@keyframes nudgeFloat {
+  0%,
+  100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, -4px);
+  }
+}
+
+/* Interactive lawn stage */
+.universeStage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  z-index: 15;
+}
+
+/* Each shop actor planted on the grass */
+.shopActor {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.shopActor:focus-visible {
+  outline: none;
+}
+
+.shopActor:focus-visible .shopAvatarFrame {
+  box-shadow: 0 0 0 3px #fffdf9, 0 0 0 6px #b8401b;
+}
+
+.shopShadow {
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 78%;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(16, 44, 7, 0.56) 0%, rgba(16, 44, 7, 0) 72%);
+  transform: translateX(-50%) scaleX(var(--shadow-x, 1));
+  pointer-events: none;
+  will-change: transform;
+}
+
+.shopActor.mother .shopShadow {
+  bottom: -8px;
+  height: 24px;
+  width: 84%;
+  background: radial-gradient(ellipse at center, rgba(14, 38, 6, 0.45) 0%, rgba(14, 38, 6, 0) 74%);
+}
+
+.shopBounceWrap {
+  position: relative;
+  transform-origin: center bottom;
+  transform: scale(var(--sx, 1), var(--sy, 1)) translateY(var(--ty, 0px));
+  will-change: transform;
+}
+
+.shopAvatarFrame {
+  position: relative;
+  width: clamp(56px, 6.4vw, 88px);
+  height: clamp(56px, 6.4vw, 88px);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2.5px solid rgba(255, 255, 255, 0.92);
+  background: #fffdf9;
+  box-shadow:
+    0 8px 18px rgba(18, 48, 8, 0.34),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.shopActor:hover .shopAvatarFrame {
+  border-color: #ffe08a;
+  box-shadow:
+    0 12px 24px rgba(18, 48, 8, 0.42),
+    0 0 0 3px rgba(255, 224, 138, 0.55);
+}
+
+.shopActor.selected .shopAvatarFrame {
+  border-color: #ffd15c;
+  box-shadow:
+    0 12px 28px rgba(18, 48, 8, 0.46),
+    0 0 0 4px rgba(255, 209, 92, 0.85);
+}
+
+.shopActor.mother .shopAvatarFrame {
+  width: clamp(150px, 21vw, 290px);
+  height: clamp(150px, 21vw, 290px);
+  border-radius: 28px;
+  border: 4px solid #f7d98b;
+  box-shadow:
+    0 20px 44px rgba(42, 16, 12, 0.38),
+    0 0 36px rgba(255, 224, 138, 0.35);
+}
+
+.shopAvatarFrame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.motherCrownTag {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  padding: 3px 11px;
+  border: 1.5px solid #f7d98b;
+  border-radius: 999px;
+  color: #fff6d6;
+  background: #6f1d1b;
+  box-shadow: 0 4px 12px rgba(40, 10, 8, 0.34);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Subtle bottom hint */
+.universeHint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 35;
+  padding: 6px 14px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.94);
+  background: rgba(20, 44, 14, 0.52);
+  backdrop-filter: blur(6px);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Clicked shop detail popup card */
+.shopDetailCard {
+  position: absolute;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(520px, calc(100vw - 28px));
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  border-radius: 14px;
+  color: #1c1917;
+  background: rgba(255, 253, 249, 0.95);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 44px rgba(14, 34, 12, 0.32);
+  animation: cardPopIn 180ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+@keyframes cardPopIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+.shopDetailThumb {
+  width: 68px;
+  height: 68px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid #e4ddd1;
+  background: #f5f1e8;
+}
+
+.shopDetailThumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.shopDetailBody {
+  min-width: 0;
+  flex: 1;
+}
+
+.shopDetailBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 5px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: #8f2d12;
+  background: #f8ebe5;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.shopDetailBadge.mother {
+  color: #fff6d6;
+  background: #6f1d1b;
+}
+
+.shopDetailBody h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.32;
+  color: #1c1917;
+  word-break: break-word;
+}
+
+.shopDetailNav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.shopDetailNav button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #dfd7c8;
+  border-radius: 8px;
+  color: #44403c;
+  background: #f5f1e8;
+}
+
+.shopDetailNav button:hover {
+  border-color: #1c1917;
+  color: #1c1917;
+  background: #eee8dc;
+}
+
+/* Optional 16-shop quick roster drawer */
+.rosterDrawer {
+  position: absolute;
+  top: 66px;
+  right: 16px;
+  z-index: 48;
+  width: min(320px, calc(100vw - 32px));
+  max-height: calc(100dvh - 150px);
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 12px;
+  background: rgba(255, 253, 249, 0.94);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 14px 36px rgba(15, 38, 72, 0.22);
+}
+
+.rosterHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e4ddd1;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+.rosterList {
+  display: grid;
+  gap: 6px;
+}
+
+.rosterItem {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #1c1917;
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.rosterItem:hover,
+.rosterItem.active {
+  border-color: #dfd7c8;
+  background: #f5f1e8;
+}
+
+.rosterItem img {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.rosterItem span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mobile portrait layout: tidy 3-row arrangement below giant mother boss */
+@media (max-width: 760px) {
+  .universeTopbar {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+  }
+
+  .universeGlassBtn,
+  .universeTitlePill {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .universeTitlePill small {
+    display: none;
+  }
+
+  .shopActor.mother {
+    left: 50% !important;
+    top: 38% !important;
+  }
+
+  .shopActor.mother .shopAvatarFrame {
+    width: 146px;
+    height: 146px;
+    border-radius: 22px;
+  }
+
+  /* Arrange the 15 sub-icons cleanly in 3 neat staggered rows across mobile meadow */
+  .shopActor[data-idx="2"] { left: 12% !important; top: 53% !important; }
+  .shopActor[data-idx="3"] { left: 31% !important; top: 52% !important; }
+  .shopActor[data-idx="4"] { left: 50% !important; top: 51.5% !important; }
+  .shopActor[data-idx="5"] { left: 69% !important; top: 52% !important; }
+  .shopActor[data-idx="6"] { left: 88% !important; top: 53% !important; }
+
+  .shopActor[data-idx="7"] { left: 12% !important; top: 66% !important; }
+  .shopActor[data-idx="8"] { left: 31% !important; top: 65.5% !important; }
+  .shopActor[data-idx="9"] { left: 50% !important; top: 65% !important; }
+  .shopActor[data-idx="10"] { left: 69% !important; top: 65.5% !important; }
+  .shopActor[data-idx="11"] { left: 88% !important; top: 66% !important; }
+
+  .shopActor[data-idx="12"] { left: 12% !important; top: 79.5% !important; }
+  .shopActor[data-idx="13"] { left: 31% !important; top: 79% !important; }
+  .shopActor[data-idx="14"] { left: 50% !important; top: 78.5% !important; }
+  .shopActor[data-idx="15"] { left: 69% !important; top: 79% !important; }
+  .shopActor[data-idx="16"] { left: 88% !important; top: 79.5% !important; }
+
+  .shopAvatarFrame {
+    width: 54px;
+    height: 54px;
+    border-radius: 13px;
+  }
+
+  .shopDetailCard {
+    bottom: 14px;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .shopDetailThumb {
+    width: 54px;
+    height: 54px;
+  }
+
+  .shopDetailBody h2 {
+    font-size: 15.5px;
+  }
+}

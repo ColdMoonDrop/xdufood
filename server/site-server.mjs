@@ -185,7 +185,7 @@ async function route(request, response) {
     return;
   }
 
-  await serveStatic(url.pathname, response);
+  await serveStatic(url.pathname, request, response);
 }
 
 function checkPostRateLimit(request) {
@@ -206,7 +206,7 @@ function checkPostRateLimit(request) {
   return bucket.count <= postRateLimit;
 }
 
-async function serveStatic(pathname, response) {
+async function serveStatic(pathname, request, response) {
   let decodedPath;
   try {
     decodedPath = decodeURIComponent(pathname);
@@ -234,13 +234,36 @@ async function serveStatic(pathname, response) {
 
   try {
     const info = await stat(filePath);
-    const headers = {
+    const rangeHeader = typeof request?.headers?.range === "string" ? request.headers.range : "";
+    const baseHeaders = {
       "Content-Type": contentType(filePath),
-      "Content-Length": String(info.size),
+      "Accept-Ranges": "bytes",
       "Cache-Control": cacheControl(filePath),
       ETag: weakEtag(`${filePath}:${info.size}:${info.mtimeMs}`),
     };
-    response.writeHead(200, headers);
+
+    if (rangeHeader && /^bytes=\d*-\d*$/.test(rangeHeader)) {
+      const [startStr, endStr] = rangeHeader.replace(/^bytes=/, "").split("-");
+      const start = startStr ? Number(startStr) : 0;
+      const end = endStr ? Math.min(Number(endStr), info.size - 1) : info.size - 1;
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= info.size) {
+        response.writeHead(416, { "Content-Range": `bytes */${info.size}` });
+        response.end();
+        return;
+      }
+      response.writeHead(206, {
+        ...baseHeaders,
+        "Content-Range": `bytes ${start}-${end}/${info.size}`,
+        "Content-Length": String(end - start + 1),
+      });
+      createReadStream(filePath, { start, end }).pipe(response);
+      return;
+    }
+
+    response.writeHead(200, {
+      ...baseHeaders,
+      "Content-Length": String(info.size),
+    });
     createReadStream(filePath).pipe(response);
   } catch {
     response.writeHead(404);
@@ -452,6 +475,10 @@ function contentType(filePath) {
       ".svg": "image/svg+xml",
       ".ico": "image/x-icon",
       ".webp": "image/webp",
+      ".mp3": "audio/mpeg",
+      ".m4a": "audio/mp4",
+      ".ogg": "audio/ogg",
+      ".wav": "audio/wav",
     }[ext] || "application/octet-stream"
   );
 }

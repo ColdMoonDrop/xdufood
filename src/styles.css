@@ -311,6 +311,45 @@ h1 {
   font-weight: 500;
 }
 
+.universeEntryBtn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  margin-bottom: 10px;
+  padding: 0 12px;
+  border: 1px solid #dccdc4;
+  border-radius: 6px;
+  color: #6b1d1b;
+  background: #fbf5f0;
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.universeEntryBtn:hover {
+  border-color: #b8401b;
+  background: #f6e8df;
+}
+
+.universeEntryDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #6b1d1b;
+  flex: 0 0 auto;
+}
+
+.universeEntryBtn small {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
 /* Filter sections */
 .fieldGroup {
   padding: 14px 0;

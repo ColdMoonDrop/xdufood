@@ -46,6 +46,7 @@ import {
   type StudentPreference,
 } from "./domain/food";
 import { recommendFood } from "./recommendation/recommender";
+import { navigateTo } from "./navigation";
 
 const recentStorageKey = "xdu-food-recent-items-v1";
 
@@ -292,6 +293,15 @@ function App() {
             后台
           </a>
         </div>
+        <button
+          type="button"
+          className="universeEntryBtn"
+          onClick={() => navigateTo("/universe")}
+        >
+          <span className="universeEntryDot" aria-hidden="true" />
+          <span>粤翠轩宇宙</span>
+          <small>16 家图鉴</small>
+        </button>
         <div className="fieldGroup">
           <div className="fieldHeader">
             <MapPin size={17} />
