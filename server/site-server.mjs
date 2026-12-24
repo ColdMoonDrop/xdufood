@@ -227,7 +227,15 @@ async function serveStatic(pathname, request, response) {
   let filePath = requestedPath;
   try {
     const info = await stat(filePath);
-    if (info.isDirectory()) filePath = path.join(filePath, "index.html");
+    if (info.isDirectory()) {
+      const dirIndex = path.join(filePath, "index.html");
+      try {
+        await stat(dirIndex);
+        filePath = dirIndex;
+      } catch {
+        filePath = path.join(siteDir, "index.html");
+      }
+    }
   } catch {
     filePath = path.join(siteDir, "index.html");
   }
@@ -256,6 +264,10 @@ async function serveStatic(pathname, request, response) {
         "Content-Range": `bytes ${start}-${end}/${info.size}`,
         "Content-Length": String(end - start + 1),
       });
+      if (request.method === "HEAD") {
+        response.end();
+        return;
+      }
       createReadStream(filePath, { start, end }).pipe(response);
       return;
     }
@@ -264,6 +276,10 @@ async function serveStatic(pathname, request, response) {
       ...baseHeaders,
       "Content-Length": String(info.size),
     });
+    if (request.method === "HEAD") {
+      response.end();
+      return;
+    }
     createReadStream(filePath).pipe(response);
   } catch {
     response.writeHead(404);
